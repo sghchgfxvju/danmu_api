@@ -3733,6 +3733,39 @@ export async function matchAnime(url, req, clientIp) {
       if (canRecover && attempt.matchOrigin !== 'recovery') {
         attempt = await recoverNumberedMatch(attempt, recoveryRequest, req, recoveryTicket);
       }
+      // 英文名无集数（如 Perfect World / Perfect World (2021)）会落入电影模式，
+      // 别名候选平台计分为 0 被淘汰；原匹配失败后默认按 S01E01 再试一次。
+      // 先走原匹配可保留英文电影的电影模式命中，不误判为剧集。
+      const requestTitle = parsed.requestTitle || title;
+      if (!(attempt.resAnime && attempt.resEpisode)
+        && originalSeason == null && originalEpisode == null
+        && /[A-Za-z]/.test(requestTitle) && !/[一-鿿]/.test(requestTitle)) {
+        log('info', `[system] [match] English title without episode "${requestTitle}" unmatched, retrying as S01E01`);
+        const [retryPreferAnimeId, retryPreferSource, retryOffsets] = globals.rememberLastSelect
+          ? getPreferAnimeId(preferenceKey, 1)
+          : [null, null, null];
+        const retryAttempt = await executeMatchAttempt({
+          req,
+          title,
+          preference: resolveCleanedMatchPreference(parsed, title, 1),
+          season: 1,
+          episode: 1,
+          year: originalYear,
+          preferredPlatform,
+          preferAnimeId: retryPreferAnimeId,
+          preferSource: retryPreferSource,
+          offsets: retryOffsets,
+          mapping: null,
+          legacyCacheTitles: parsed.legacyRequestTitle && !hasTitleMapping ? legacyRequestTitles : null,
+          matchCacheYear: originalYear
+        });
+        if (retryAttempt.resAnime && retryAttempt.resEpisode) {
+          attempt = retryAttempt;
+          if (parsed.legacyRequestTitle && preferenceKey !== title && globals.rememberLastSelect) {
+            attempt.preferenceKey = preferenceKey;
+          }
+        }
+      }
     }
 
     const { resAnime, resEpisode, spilloverMatched } = attempt;

@@ -416,6 +416,22 @@ test('首播年份兼容仅在原匹配失败后严格补偿目标季集（离�
     assert.deepEqual(searchCalls, []);
     assert.equal(aiCalls, 0);
   });
+
+  await suite.test('英文名无集数原匹配失败后默认按 S01E01 别名匹配', async () => {
+    for (const fileName of ['Perfect World', 'Perfect World（2021）', 'Perfect World (2021)', 'Perfect World[2021]', 'Perfect World.2021']) {
+      const anime = candidate('完美世界(2021)【3D动漫】from dandan', 935760);
+      anime.source = 'dandan';
+      anime.type = 'web';
+      anime.typeDescription = '网络放送';
+      // 线上 dandan 分集标题无平台前缀，电影模式各平台组计分均为 0
+      anime.links.forEach((link, index) => { link.title = `第${index + 1}话`; });
+      anime.aliases = ['Perfect World'];
+      const { body } = await run({ fileName, animes: [anime], env: { STRICT_TITLE_MATCH: 'true', MERGE_SOURCE_PAIRS: 'dandan&bahamut,tencent&iqiyi&youku&imgo&bilibili', PLATFORM_ORDER: 'qq&qiyi&youku&imgo&bilibili1,dandan&bahamut,bilibili1,qq,qiyi,youku,imgo,dandan,renren,aiyifan,bahamut,jcy' } });
+      assert.equal(body.isMatched, true, fileName);
+      assert.equal(body.matches[0]?.animeId, anime.animeId, fileName);
+      assert.equal(body.matches[0]?.episodeId, anime.links[0].id, fileName);
+    }
+  });
 });
 
 test('recovery preserves ordinary matches, priorities and request state', async suite => {
