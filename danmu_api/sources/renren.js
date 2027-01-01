@@ -452,7 +452,7 @@ export default class RenrenSource extends BaseSource {
 
       const url = `https://${this.API_CONFIG.TV_HOST}${path}?${queryString}`;
 
-      const resp = await httpGet(url, { headers, timeout: 3000, signal });
+      const resp = await httpGet(url, { headers, timeout: 8000, signal });
 
       if (!resp.data || resp.data.code !== "0000") {
         log("info", `[renren] TV搜索接口异常: code=${resp?.data?.code}, msg=${resp?.data?.msg}`);
@@ -505,7 +505,7 @@ export default class RenrenSource extends BaseSource {
       const queryString = sortedQueryString(params);
       const url = `https://${this.API_CONFIG.MAC_HOST}${path}?${queryString}`;
 
-      const resp = await httpGet(url, { headers, timeout: 3000, signal });
+      const resp = await httpGet(url, { headers, timeout: 8000, signal });
       if (!resp.data || resp.data.code !== "0000") {
         log("info", `[renren] Mac端搜索接口异常: code=${resp?.data?.code}`);
         return null;
@@ -556,7 +556,7 @@ export default class RenrenSource extends BaseSource {
       const queryString = sortedQueryString(params);
       const headers = this.buildWinHeaders();
 
-      const resp = await httpGet(`${url}?${queryString}`, { headers, timeout: 3000, signal });
+      const resp = await httpGet(`${url}?${queryString}`, { headers, timeout: 8000, signal });
       if (!resp.data || resp.data.code !== "0000") {
         log("info", `[renren] Win端搜索接口异常: code=${resp?.data?.code}`);
         return null;
@@ -639,7 +639,7 @@ export default class RenrenSource extends BaseSource {
       const dt = now - lastRequestTimeRef.value;
       if (dt < minInterval) await new Promise(r => setTimeout(r, minInterval - dt));
 
-      const resp = await this.renrenRequest("GET", url, params, 3000, signal);
+      const resp = await this.renrenRequest("GET", url, params, 8000, signal);
       lastRequestTimeRef.value = Date.now();
 
       if (lockRef) lockRef.value = false;
@@ -709,14 +709,14 @@ export default class RenrenSource extends BaseSource {
     const cancel1 = new AbortController();
     const tvP = allowed.has('TV')
       ? this.searchAppContent(keyword, 30, cancel1.signal).then(v => {
-        if (v !== null && Array.isArray(v)) cancel1.abort();
+        if (Array.isArray(v) && v.length > 0) cancel1.abort();
         return v;
       })
       : Promise.resolve(null);
     const winP = allowed.has('WIN') ? this.performWinSearch(keyword, 30, cancel1.signal) : Promise.resolve(null);
     let tvV, winV;
     try { tvV = await tvP; } catch (_) {}
-    if (tvV !== null && Array.isArray(tvV)) {
+    if (Array.isArray(tvV) && tvV.length > 0) {
       conn.TV = 'ok'; conn.WIN = 'unknown';
       this._searchConnectivity = conn;
       log("info", `[renren] 搜索连通性记录: ${JSON.stringify(conn)}`, true);
@@ -726,7 +726,7 @@ export default class RenrenSource extends BaseSource {
     conn.TV = tvV !== null ? 'no_data' : 'timeout';
     try { winV = await winP; } catch (_) {}
     conn.WIN = winV !== null ? 'ok' : 'timeout';
-    if (winV !== null && Array.isArray(winV)) {
+    if (Array.isArray(winV) && winV.length > 0) {
       this._searchConnectivity = conn;
       setHealth('search', 'WIN');
       return winV;
@@ -737,7 +737,7 @@ export default class RenrenSource extends BaseSource {
     const cancel2 = new AbortController();
     const macP = allowed.has('MAC')
       ? this.performMacSearch(keyword, 20, cancel2.signal).then(v => {
-        if (v !== null && Array.isArray(v)) cancel2.abort();
+        if (Array.isArray(v) && v.length > 0) cancel2.abort();
         return v;
       })
       : Promise.resolve(null);
@@ -748,7 +748,7 @@ export default class RenrenSource extends BaseSource {
       : Promise.resolve(null);
     let macV, webV;
     try { macV = await macP; } catch (_) {}
-    if (macV !== null && Array.isArray(macV)) {
+    if (Array.isArray(macV) && macV.length > 0) {
       conn.MAC = 'ok'; conn.WEB = 'unknown';
       this._searchConnectivity = conn;
       setHealth('search', 'MAC');
@@ -757,7 +757,7 @@ export default class RenrenSource extends BaseSource {
     conn.MAC = macV !== null ? 'no_data' : 'timeout';
     try { webV = await webP; } catch (_) {}
     conn.WEB = webV !== null ? 'ok' : 'timeout';
-    if (webV !== null && Array.isArray(webV)) {
+    if (Array.isArray(webV) && webV.length > 0) {
       this._searchConnectivity = conn;
       setHealth('search', webChannel.toUpperCase());
       return webV;
@@ -865,7 +865,7 @@ export default class RenrenSource extends BaseSource {
 
       const resp = await httpGet(`https://${this.API_CONFIG.TV_HOST}${path}?${queryString}`, {
         headers: headers,
-        timeout: 3000
+        timeout: 8000
       });
 
       // 1. 基础网络或数据校验
@@ -946,7 +946,7 @@ export default class RenrenSource extends BaseSource {
       // 请求发往目标网关
       const url = `https://${targetHost}${path}?${queryString}`;
 
-      const resp = await httpGet(url, { headers, timeout: 3000, signal });
+      const resp = await httpGet(url, { headers, timeout: 8000, signal });
 
       // 1. 基础网络或数据校验
       if (!resp || !resp.data) {
@@ -999,7 +999,7 @@ export default class RenrenSource extends BaseSource {
     const params = { hsdrOpen: 0, isAgeLimit: 0, dramaId: String(dramaId), hevcOpen: 1 };
 
     try {
-      const resp = await this.renrenRequest("GET", url, params, 3000, signal);
+      const resp = await this.renrenRequest("GET", url, params, 8000, signal);
       if (!resp.data) return null;
 
       const decoded = autoDecode(resp.data);
