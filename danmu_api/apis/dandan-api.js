@@ -4377,9 +4377,22 @@ async function fetchMergedComments(url, animeTitle, commentId) {
     PENDING_DANMAKU_REQUESTS.set(pendingKey, fetchTask);
 
     try {
-        return await fetchTask;
+        const timeoutMs = Number(globals.sourceTimeoutMs ?? 8000);
+        if (!(timeoutMs > 0)) return await fetchTask;
+        let timer;
+        const timeoutPromise = new Promise((resolve) => {
+            timer = setTimeout(() => resolve('__SOURCE_TIMEOUT__'), timeoutMs);
+        });
+        const result = await Promise.race([fetchTask, timeoutPromise]);
+        clearTimeout(timer);
+        if (result === '__SOURCE_TIMEOUT__') {
+            log("error", `[merge] 获取 ${sourceLabel} 超时(${timeoutMs}ms)，当无弹幕继续合并`);
+            stats[sourceLabel] = 0;
+            return { list: [], replay: null };
+        }
+        return result;
     } finally {
-        // 任务完成后移除队列
+        // 任务完成后移除队列（超时后底层请求仍在后台跑完，不阻塞合并）
         PENDING_DANMAKU_REQUESTS.delete(pendingKey);
     }
     };

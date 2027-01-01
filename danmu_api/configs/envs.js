@@ -727,6 +727,7 @@ export class Envs {
       'VOD_SERVERS': { category: 'source', type: 'text', description: 'VOD站点配置，格式：名称@URL,名称@URL，默认为空；未配置时跳过 VOD，不发送请求', accessor: 'vodServers' , sensitive: true },
       'VOD_RETURN_MODE': { category: 'source', type: 'select', options: ['all', 'fastest'], description: 'VOD返回模式：all（所有站点）或 fastest（最快的站点），默认fastest', accessor: 'vodReturnMode' },
       'VOD_REQUEST_TIMEOUT': { category: 'source', type: 'number', description: 'VOD请求超时时间，默认10000', min: 5000, max: 30000, accessor: 'vodRequestTimeout' },
+      'SOURCE_TIMEOUT_MS': { category: 'source', type: 'number', description: '合并弹幕单源拉取超时（毫秒），超时当该源无弹幕继续合并，默认8000，0表示不超时', min: 0, max: 60000, accessor: 'sourceTimeoutMs' },
       'BILIBILI_COOKIE': { category: 'source', type: 'text', description: 'B站Cookie', accessor: 'bilibliCookie' , sensitive: true },
       'BILIBILI_ACCESS_KEY': { category: 'source', type: 'text', description: 'B站App access_key（用于 App 弹幕通道 x/v2/dm/list/seg.so）', accessor: 'bilibiliAccessKey' , sensitive: true },
       'DOUBAN_COOKIE': { category: 'source', type: 'text', description: '豆瓣Cookie', accessor: 'doubanCookie' , sensitive: true },
@@ -842,6 +843,7 @@ export class Envs {
       vodServers: this.resolveVodServers(), // vod站点配置，格式：名称@URL,名称@URL
       vodReturnMode: this.get('VOD_RETURN_MODE', 'fastest', 'string').toLowerCase(), // vod返回模式：all（所有站点）或 fastest（最快的站点）
       vodRequestTimeout: this.get('VOD_REQUEST_TIMEOUT', '10000', 'string'), // vod超时时间（默认10秒）
+      sourceTimeoutMs: Math.max(0, Math.min(this.get('SOURCE_TIMEOUT_MS', 8000, 'number'), 60000)), // 合并弹幕单源超时熔断（默认8秒，0关闭）
       bilibliCookie: this.get('BILIBILI_COOKIE', '', 'string', true), // b站cookie
       bilibiliAccessKey: this.get('BILIBILI_ACCESS_KEY', '', 'string', true), // B站App access_key
       doubanCookie: this.get('DOUBAN_COOKIE', '', 'string', true), // 豆瓣cookie
