@@ -4437,6 +4437,11 @@ async function fetchMergedComments(url, animeTitle, commentId) {
 
   log("info", `[merge] 开始获取 [${sourceTag}] 聚合弹幕...`);
 
+  // 合并拉取总死线：从开始计时，超了用已回来源交卷，避免同平台串行多轮等待叠加
+  const mergeTotalTimeoutMs = Number(globals.mergeTotalTimeoutMs ?? 10000);
+  const mergeDeadlineAt = mergeTotalTimeoutMs > 0 ? Date.now() + mergeTotalTimeoutMs : 0;
+  const mergeRemainingMs = () => mergeDeadlineAt ? Math.max(0, mergeDeadlineAt - Date.now()) : Infinity;
+
   const stats = {};
   
   // 2. 构建任务工厂（延迟启动，到分组后再执行）
@@ -4457,10 +4462,23 @@ async function fetchMergedComments(url, animeTitle, commentId) {
     if (PENDING_DANMAKU_REQUESTS.has(pendingKey)) {
         log("info", `[merge] 复用正在进行的请求: ${pendingKey}`);
         try {
-            const list = await PENDING_DANMAKU_REQUESTS.get(pendingKey);
-            return list || [];
+            const remaining = mergeRemainingMs();
+            if (remaining <= 0) return { list: [], replay: null };
+            if (!Number.isFinite(remaining)) return (await PENDING_DANMAKU_REQUESTS.get(pendingKey)) || { list: [], replay: null };
+            let timer;
+            const raced = await Promise.race([
+                PENDING_DANMAKU_REQUESTS.get(pendingKey),
+                new Promise((resolve) => { timer = setTimeout(() => resolve('__MERGE_TOTAL_TIMEOUT__'), remaining); }),
+            ]);
+            clearTimeout(timer);
+            if (raced === '__MERGE_TOTAL_TIMEOUT__') {
+                log("error", `[merge] 总超时(${mergeTotalTimeoutMs}ms)，${sourceLabel} 未回，用已回来源交卷`);
+                stats[sourceLabel] = 0;
+                return { list: [], replay: null };
+            }
+            return raced || { list: [], replay: null };
         } catch (e) {
-            return [];
+            return { list: [], replay: null };
         }
     }
 
@@ -4524,8 +4542,15 @@ async function fetchMergedComments(url, animeTitle, commentId) {
     PENDING_DANMAKU_REQUESTS.set(pendingKey, fetchTask);
 
     try {
-        const timeoutMs = Number(globals.sourceTimeoutMs ?? 8000);
-        if (!(timeoutMs > 0)) return await fetchTask;
+        const sourceTimeoutMs = Number(globals.sourceTimeoutMs ?? 8000);
+        const remainingMs = mergeRemainingMs();
+        if (remainingMs <= 0) {
+            log("error", `[merge] 总超时(${mergeTotalTimeoutMs}ms)，跳过 ${sourceLabel}，用已回来源交卷`);
+            stats[sourceLabel] = 0;
+            return { list: [], replay: null };
+        }
+        const timeoutMs = sourceTimeoutMs > 0 ? Math.min(sourceTimeoutMs, remainingMs) : remainingMs;
+        if (!Number.isFinite(timeoutMs)) return await fetchTask;
         let timer;
         const timeoutPromise = new Promise((resolve) => {
             timer = setTimeout(() => resolve('__SOURCE_TIMEOUT__'), timeoutMs);
@@ -4533,7 +4558,7 @@ async function fetchMergedComments(url, animeTitle, commentId) {
         const result = await Promise.race([fetchTask, timeoutPromise]);
         clearTimeout(timer);
         if (result === '__SOURCE_TIMEOUT__') {
-            log("error", `[merge] 获取 ${sourceLabel} 超时(${timeoutMs}ms)，当无弹幕继续合并`);
+            log("error", `[merge] 获取 ${sourceLabel} 超时(${Math.round(timeoutMs)}ms${mergeDeadlineAt && mergeRemainingMs() <= 0 ? '，总死线已到' : ''})，当无弹幕继续合并`);
             stats[sourceLabel] = 0;
             return { list: [], replay: null };
         }
@@ -4557,8 +4582,17 @@ async function fetchMergedComments(url, animeTitle, commentId) {
     Array.from(sourceGroups.values()).map(async (group) => {
       const items = [];
       for (let j = 0; j < group.length; j++) {
+        if (mergeRemainingMs() <= 0) {
+          // 总死线已到：同组剩余任务不再启动，直接以空结果交卷
+          for (let k = j; k < group.length; k++) items.push({ index: group[k].index, data: { list: [], replay: null } });
+          break;
+        }
         items.push({ index: group[j].index, data: await group[j].factory() });
-        if (j < group.length - 1) await new Promise(r => setTimeout(r, 1000));
+        if (j < group.length - 1) {
+          const gapMs = Math.min(1000, mergeRemainingMs());
+          if (gapMs > 0 && Number.isFinite(gapMs)) await new Promise(r => setTimeout(r, gapMs));
+          else if (!Number.isFinite(gapMs)) await new Promise(r => setTimeout(r, 1000));
+        }
       }
       return items;
     })

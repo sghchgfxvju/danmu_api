@@ -608,6 +608,7 @@ API 支持返回 Bilibili 标准 XML 格式的弹幕数据，通过查询参数 
 | VOD_REQUEST_TIMEOUT      | 【可选】VOD服务器单个请求超时时间（毫秒），防止慢速或失效的采集站阻塞搜索，默认为`10000`（10秒），建议值：`5000-15000`。由于`fastest`模式只返回最快响应的站点，可以设置较大的超时时间给慢速站点更多机会       |
 | SOURCE_TIMEOUT_MS        | 【可选】合并弹幕单源拉取超时（毫秒），超时当该源无弹幕继续合并，默认为`8000`，`0`表示不超时       |
 | SEARCH_TIMEOUT_MS        | 【可选】搜索单源超时（毫秒），超时舍弃该源先返回快源结果，默认为`8000`，`0`表示不超时       |
+| MERGE_TOTAL_TIMEOUT_MS   | 【可选】合并弹幕拉取总超时（毫秒），从开始拉取计时，超了用已回来源交卷不再多轮等待，默认为`10000`，`0`表示不超时       |
 | PRELOAD_NEXT_EPISODE     | 【可选】弹幕加载成功后后台预热下一集弹幕缓存，默认为`true`，失败不影响当前集       |
 | BILIBILI_COOKIE      | 【可选】b站cookie（填入后能抓取完整弹幕和启用港澳台App接口），如 `buvid3=E2BCA ... eao6; theme-avatar-tip-show=SHOWED`，请自行通过浏览器或抓包工具抓取，热心网友测试后，弹幕获取实际最少只需取 `SESSDATA=xxxx` 字段，但如果需要使用港澳台区域稳定的App搜索接口还需要`bili_jct=xxxx`或`access_key=xxxx` 字段，不知道怎么获取cookie的，可以从工具 [cookie-butler](https://cookie-butler.do-u.me) 获取    |
 | BILIBILI_ACCESS_KEY      | 【可选】B站 App access_key，用于 App 弹幕通道 `x/v2/dm/list/seg.so`（`SOURCE_CHANNELS=bilibili:app` 时生效）；creator 通道则需 `BILIBILI_COOKIE` 含 `SESSDATA`       |
