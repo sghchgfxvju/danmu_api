@@ -26,12 +26,12 @@ let ROTATION_THRESHOLD = 0;
 // Detail: WEB -> TV -> MAC -> WIN（WEB 疑似在云环境连通性更好，但 TV 能够获取到黄石的详情）
 // Danmu: 默认 TV -> MAC -> WIN -> WEB，可由 SOURCE_CHANNELS 配置为任意顺序（TV 域名理论上使用人数最少）
 const API_HEALTH = {
-  search: 'WIN',
+  search: 'MAC',
   detail: 'WEB',
   danmu: 'TV'
 };
 
-const RENREN_SEARCH_TIER_ORDER = ['WIN', 'TV', 'MAC', 'WEB', 'LEGACY'];
+const RENREN_SEARCH_TIER_ORDER = ['MAC', 'WEB', 'WIN', 'TV', 'LEGACY'];
 const RENREN_DETAIL_TIER_ORDER = ['WEB', 'TV', 'MAC', 'WIN', 'LEGACY'];
 const RENREN_DANMU_TIER_ORDER = ['TV', 'MAC', 'WIN', 'WEB', 'LEGACY'];
 const RENREN_WEB_HOSTS = {
@@ -698,7 +698,7 @@ export default class RenrenSource extends BaseSource {
   /**
    * 云环境搜索（vercel/netlify/cloudflare 等 serverless 平台）：
    * 分两组并行执行，每组 3 秒，避免串行降级在云函数内的极限耗时。
-   * 第一组 WIN+TV 并行（TV 优先），第二组 MAC+WEB 并行（MAC 优先）。
+   * 第一组 MAC+WEB 并行（MAC 优先，实测最稳），第二组 WIN+TV 并行（TV 优先）。
    * 第一组任一成功即终止。
    */
   async _searchCloud(keyword) {
@@ -707,43 +707,15 @@ export default class RenrenSource extends BaseSource {
     const webChannel = !allowed.has('WEB') && allowed.has('LEGACY') ? 'legacy' : 'web';
 
     const cancel1 = new AbortController();
-    const tvP = allowed.has('TV')
-      ? this.searchAppContent(keyword, 30, cancel1.signal).then(v => {
-        if (Array.isArray(v) && v.length > 0) cancel1.abort();
-        return v;
-      })
-      : Promise.resolve(null);
-    const winP = allowed.has('WIN') ? this.performWinSearch(keyword, 30, cancel1.signal) : Promise.resolve(null);
-    let tvV, winV;
-    try { tvV = await tvP; } catch (_) {}
-    if (Array.isArray(tvV) && tvV.length > 0) {
-      conn.TV = 'ok'; conn.WIN = 'unknown';
-      this._searchConnectivity = conn;
-      log("info", `[renren] 搜索连通性记录: ${JSON.stringify(conn)}`, true);
-      setHealth('search', 'TV');
-      return tvV;
-    }
-    conn.TV = tvV !== null ? 'no_data' : 'timeout';
-    try { winV = await winP; } catch (_) {}
-    conn.WIN = winV !== null ? 'ok' : 'timeout';
-    if (Array.isArray(winV) && winV.length > 0) {
-      this._searchConnectivity = conn;
-      setHealth('search', 'WIN');
-      return winV;
-    }
-
-    log("info", "[renren] 第一组并行搜索均未返回结果，继续第二组");
-
-    const cancel2 = new AbortController();
     const macP = allowed.has('MAC')
-      ? this.performMacSearch(keyword, 20, cancel2.signal).then(v => {
-        if (Array.isArray(v) && v.length > 0) cancel2.abort();
+      ? this.performMacSearch(keyword, 20, cancel1.signal).then(v => {
+        if (Array.isArray(v) && v.length > 0) cancel1.abort();
         return v;
       })
       : Promise.resolve(null);
     const webP = allowed.has('WEB') || allowed.has('LEGACY')
       ? this.performNetworkSearch(keyword, {
-        lockRef: { value: false }, lastRequestTimeRef: { value: 0 }, minInterval: 400, signal: cancel2.signal, channel: webChannel,
+        lockRef: { value: false }, lastRequestTimeRef: { value: 0 }, minInterval: 400, signal: cancel1.signal, channel: webChannel,
       })
       : Promise.resolve(null);
     let macV, webV;
@@ -763,8 +735,36 @@ export default class RenrenSource extends BaseSource {
       return webV;
     }
 
+    log("info", "[renren] 第一组并行搜索均未返回结果，继续第二组");
+
+    const cancel2 = new AbortController();
+    const tvP = allowed.has('TV')
+      ? this.searchAppContent(keyword, 30, cancel2.signal).then(v => {
+        if (Array.isArray(v) && v.length > 0) cancel2.abort();
+        return v;
+      })
+      : Promise.resolve(null);
+    const winP = allowed.has('WIN') ? this.performWinSearch(keyword, 30, cancel2.signal) : Promise.resolve(null);
+    let tvV, winV;
+    try { tvV = await tvP; } catch (_) {}
+    if (Array.isArray(tvV) && tvV.length > 0) {
+      conn.TV = 'ok'; conn.WIN = 'unknown';
+      this._searchConnectivity = conn;
+      log("info", `[renren] 搜索连通性记录: ${JSON.stringify(conn)}`, true);
+      setHealth('search', 'TV');
+      return tvV;
+    }
+    conn.TV = tvV !== null ? 'no_data' : 'timeout';
+    try { winV = await winP; } catch (_) {}
+    conn.WIN = winV !== null ? 'ok' : 'timeout';
+    if (Array.isArray(winV) && winV.length > 0) {
+      this._searchConnectivity = conn;
+      setHealth('search', 'WIN');
+      return winV;
+    }
+
     this._searchConnectivity = conn;
-    API_HEALTH.search = clampTier('WIN');
+    API_HEALTH.search = clampTier('MAC');
     return [];
   }
 
