@@ -2876,7 +2876,15 @@ function cleanSeriesFileTitle(title, year) {
 
 export async function extractTitleSeasonEpisode(cleanFileName) {
   // Emby 可能传入完整路径；自动匹配只处理最后一级真实文件名。
-  const fileName = String(cleanFileName || '').split(/[\\/]/).pop().trim();
+  let fileName = String(cleanFileName || '').split(/[\\/]/).pop().trim();
+  // 剧名整体被【】包裹（如【進撃の巨人】S01E01）时剥掉包裹再解析；
+  // 【】后还跟剧名文字的（如字幕组前缀）不剥，避免误伤。
+  const bracketWrapped = fileName.match(/^【([^】]+)】(?=\s*(?:$|S\d+E\d+\b|第\s*\d+\s*[集话話期]|EP?\d+\b|[（(\[【](?:19|20)\d{2}[)）\]】]|[.\s_-]+(?:S\d+E\d+|第\s*\d+\s*[集话話期]|EP?\d+\b|(?:19|20)\d{2}\b)))/i);
+  if (bracketWrapped) {
+    const rest = fileName.slice(bracketWrapped[0].length);
+    const separator = /^(?:S\d+E\d+|第|EP?\d+)/i.test(rest) ? ' ' : '';
+    fileName = bracketWrapped[1].trim() + separator + rest;
+  }
   const regex = /^(.+?)(?:[.\s_]+|(?<=\S)-|(?<=[)）]))S(\d+)E(\d+)/i;
   const match = fileName.match(regex);
 

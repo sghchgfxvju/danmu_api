@@ -110,6 +110,10 @@ test('PARSE TitleSeasonEpisode accepts bracket years and Chinese episode markers
     ['Perfect World S01E01', { title: 'Perfect World', season: 1, episode: 1, year: undefined }],
     ['Perfect World Season 2 Episode 1', { title: 'Perfect World', season: 2, episode: 1, year: undefined }],
     ['庆余年第二季 第1集', { title: '庆余年第二季', season: 2, episode: 1, year: undefined }],
+    ['【進撃の巨人】S01E01', { title: '進撃の巨人', season: 1, episode: 1, year: undefined }],
+    ['【進撃の巨人】 S01E01', { title: '進撃の巨人', season: 1, episode: 1, year: undefined }],
+    ['【完美世界】', { title: '完美世界', season: null, episode: null, year: undefined }],
+    ['【Perfect World】S01E01', { title: 'Perfect World', season: 1, episode: 1, year: undefined }],
     ['完美世界', { title: '完美世界', season: null, episode: null, year: undefined }]
   ]) {
     const parsed = await extractTitleSeasonEpisode(fileName);
