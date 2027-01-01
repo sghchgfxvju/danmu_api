@@ -2867,10 +2867,10 @@ function detectPlatformFromUrl(url) {
 
 function cleanSeriesFileTitle(title, year) {
   const withoutSeparator = title.replace(/\s+-\s*$/, '').trim();
-  const yearSuffix = withoutSeparator.match(/(?:\((19\d{2}|20\d{2})\)|（(19\d{2}|20\d{2})）)$/);
-  if (!yearSuffix || Number(yearSuffix[1] || yearSuffix[2]) !== year) return withoutSeparator || title;
+  const yearSuffix = withoutSeparator.match(/(?:\((19\d{2}|20\d{2})\)|（(19\d{2}|20\d{2})）|\[(19\d{2}|20\d{2})\]|【(19\d{2}|20\d{2})】)$/);
+  if (!yearSuffix || Number(yearSuffix[1] || yearSuffix[2] || yearSuffix[3] || yearSuffix[4]) !== year) return withoutSeparator || title;
   const base = withoutSeparator.slice(0, yearSuffix.index).trim();
-  if (/[（(](?:19|20)\d{2}[)）]/.test(base)) return withoutSeparator || title;
+  if (/[（(\[【](?:19|20)\d{2}[)）\]】]/.test(base)) return withoutSeparator || title;
   return base || title;
 }
 
@@ -2890,7 +2890,7 @@ export async function extractTitleSeasonEpisode(cleanFileName) {
 
     // ============ 提取年份 =============
     // 从文件名中提取年份（支持多种格式：.2009、.2024、(2009)、(2024) 等）
-    const yearMatch = fileName.match(/(?:\.|\(|（)((?:19|20)\d{2})(?:\)|）|\.|$)/);
+    const yearMatch = fileName.match(/(?:\.|\(|（|\[|【)((?:19|20)\d{2})(?:\)|）|\]|】|\.|$)/);
     if (yearMatch) {
       year = parseInt(yearMatch[1], 10);
     }
@@ -2933,10 +2933,16 @@ export async function extractTitleSeasonEpisode(cleanFileName) {
 
     title = titleMatch ? titleMatch[1].replace(/[._]/g, ' ').trim() : fileName;
     season = null;
-    episode = null;
+    const episodeMatch = fileName.match(/(?:第\s*(\d+)\s*[集话話期]|\bEP?(\d+)\b)/i);
+    episode = episodeMatch ? parseInt(episodeMatch[1] || episodeMatch[2], 10) : null;
+    title = title
+      .replace(/\s*第\s*\d+\s*[集话話期]\s*$/, '')
+      .replace(/\s*\bEP?\d+\s*$/i, '')
+      .replace(/\s*[\[【(（](?:19|20)\d{2}[\]】)）]\s*$/, '')
+      .trim();
     
     // 从文件名中提取年份
-    const yearMatch = fileName.match(/(?:\.|\(|（)((?:19|20)\d{2})(?:\)|）|\.|$)/);
+    const yearMatch = fileName.match(/(?:\.|\(|（|\[|【)((?:19|20)\d{2})(?:\)|）|\]|】|\.|$)/);
     if (yearMatch) {
       year = parseInt(yearMatch[1], 10);
     }

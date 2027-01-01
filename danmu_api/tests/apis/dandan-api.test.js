@@ -88,6 +88,25 @@ test('PARSE TitleSeasonEpisode accepts closing parentheses directly before SxxEx
       assert.equal(parsed.legacyRequestTitle, expected.legacyRequestTitle, fileName);
     }
   });
+test('PARSE TitleSeasonEpisode accepts bracket years and Chinese episode markers', async () => {
+  for (const [fileName, expected] of [
+    ['完美世界（2021）', { title: '完美世界', season: null, episode: null, year: 2021 }],
+    ['完美世界 (2021)', { title: '完美世界', season: null, episode: null, year: 2021 }],
+    ['完美世界 第1集', { title: '完美世界', season: null, episode: 1, year: undefined }],
+    ['完美世界[2021]', { title: '完美世界', season: null, episode: null, year: 2021 }],
+    ['完美世界（2021）第1集', { title: '完美世界', season: null, episode: 1, year: 2021 }],
+    ['完美世界.2021', { title: '完美世界', season: null, episode: null, year: 2021 }],
+    ['完美世界 S01E01', { title: '完美世界', season: 1, episode: 1, year: undefined }],
+    ['完美世界 E01', { title: '完美世界', season: null, episode: 1, year: undefined }],
+    ['完美世界', { title: '完美世界', season: null, episode: null, year: undefined }]
+  ]) {
+    const parsed = await extractTitleSeasonEpisode(fileName);
+    assert.equal(parsed.title, expected.title, fileName);
+    assert.equal(parsed.season, expected.season, fileName);
+    assert.equal(parsed.episode, expected.episode, fileName);
+    assert.equal(parsed.year, expected.year, fileName);
+  }
+});
 test('season matching unifies traditional and simplified titles', () => {
   const queryTitle = '无职转生 ～到了异世界就拿出真本事～';
 
