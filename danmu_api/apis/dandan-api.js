@@ -51,6 +51,7 @@ import BilibiliSource from "../sources/bilibili.js"; // resolveB23Link 为 Bilib
 import { Anime, AnimeMatch, Episodes, Bangumi } from "../models/dandan-model.js";
 import { createPhaseTimer, describeConfigValue, maskCredentialParams, markStepActive, peekConfigEffects, traceStep, recordConfigEffect } from "../utils/pipeline-trace.js";
 import { searchBangumiData, getBangumiDataGeneration } from '../utils/bangumi-data-util.js';
+import { searchDoubanAliasTitles } from '../utils/douban-util.js';
 
 // =====================
 // 兼容弹弹play接口
@@ -3777,6 +3778,34 @@ export async function matchAnime(url, req, clientIp) {
           attempt = retryAttempt;
           if (parsed.legacyRequestTitle && preferenceKey !== title && globals.rememberLastSelect) {
             attempt.preferenceKey = preferenceKey;
+          }
+        }
+      }
+      // 豆瓣别名兜底：原匹配失败后查豆瓣中文剧名再试。
+      // 只在失败时触发，不拖慢正常匹配；豆瓣超时/无结果直接放弃，不影响原结果。
+      if (!(attempt.resAnime && attempt.resEpisode)) {
+        const aliasTitles = (await searchDoubanAliasTitles(requestTitle))
+          .filter(alias => alias !== title && alias !== requestTitle)
+          .slice(0, 2);
+        for (const aliasTitle of aliasTitles) {
+          log('info', `[system] [match] Douban alias \"${requestTitle}\" -> \"${aliasTitle}\", retrying`);
+          const aliasAttempt = await executeMatchAttempt({
+            req,
+            title: prepareQueryTitle(aliasTitle),
+            preference: null,
+            season: originalSeason ?? 1,
+            episode: originalEpisode ?? 1,
+            year: originalYear,
+            preferredPlatform,
+            preferAnimeId: null,
+            preferSource: null,
+            offsets: null,
+            mapping: null,
+            matchCacheYear: originalYear
+          });
+          if (aliasAttempt.resAnime && aliasAttempt.resEpisode) {
+            attempt = aliasAttempt;
+            break;
           }
         }
       }

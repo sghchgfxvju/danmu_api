@@ -66,8 +66,32 @@ async function doubanApiPost(url, data={}) {
 
 // 使用 豆瓣 API 查询片名
 export async function searchDoubanTitles(keyword, count = 20) {
-  const url = `/search?q=${keyword}&start=0&count=${count}&type=movie`;
+  const url = `/search?q=${encodeURIComponent(keyword)}&start=0&count=${count}&type=movie`;
   return await doubanApiGet(url);
+}
+
+// 豆瓣别名对照：用任意语言剧名查豆瓣，返回中文剧名候选（去季号后缀、去重）。
+// 公开接口免登录；超时/失败返回空数组，调用方按无别名处理，不影响原匹配。
+export async function searchDoubanAliasTitles(keyword, timeoutMs = 5000) {
+  if (!keyword) return [];
+  try {
+    const response = await Promise.race([
+      searchDoubanTitles(keyword, 5),
+      new Promise(resolve => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+    const data = response?.data;
+    const items = [...(data?.subjects?.items || []), ...(data?.smart_box || [])];
+    const titles = [];
+    for (const item of items) {
+      const raw = item?.target?.title || item?.title || '';
+      const title = raw.replace(/\s*第[一二三四五六七八九十\d]+季\s*$/, '').trim();
+      if (title && !titles.includes(title)) titles.push(title);
+    }
+    return titles;
+  } catch (error) {
+    log("error", "[system] [douban] alias search error:", { message: error.message });
+    return [];
+  }
 }
 
 // 使用 豆瓣 公开 API 查询片名
