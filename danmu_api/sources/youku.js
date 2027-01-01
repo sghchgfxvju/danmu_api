@@ -709,6 +709,8 @@ export default class YoukuSource extends BaseSource {
   }
 
    async getEpisodeDanmu(id) {
+    const totalTimeoutMs = Number(globals.mergeTotalTimeoutMs ?? 10000);
+    const deadlineAt = totalTimeoutMs > 0 ? Date.now() + totalTimeoutMs : 0;
     log("info", "[youku] 开始从本地请求优酷弹幕...", id);
 
     if (!id) {
@@ -730,15 +732,34 @@ export default class YoukuSource extends BaseSource {
     const concurrency = Math.max(1, Number(globals.youkuConcurrency) || 8);
     const segments = [...segmentList];
 
+    // 总死线：分批串行等待不再叠加，超了用已回分片交卷（MERGE_TOTAL_TIMEOUT_MS，默认10秒，0关闭）
+
     for (let i = 0; i < segments.length; i += concurrency) {
-      const batch = segments.slice(i, i + concurrency).map(segment => this.getEpisodeSegmentDanmu(segment));
+      const remainingMs = deadlineAt ? deadlineAt - Date.now() : Infinity;
+      if (remainingMs <= 0) {
+        log("error", `[youku] 总超时(${totalTimeoutMs}ms)，已回 ${contents.length} 条先交卷，剩余分片放弃`);
+        break;
+      }
+      const batch = segments.slice(i, i + concurrency).map(segment =>
+        this.getEpisodeSegmentDanmu(segment)
+          .then((value) => { if (Array.isArray(value)) contents = contents.concat(value); })
+          .catch(() => {})
+      );
 
       try {
-        const settled = await Promise.allSettled(batch);
-        for (const s of settled) {
-          if (s.status === "fulfilled" && Array.isArray(s.value)) {
-            contents = contents.concat(s.value);
+        if (Number.isFinite(remainingMs)) {
+          let timer;
+          const raced = await Promise.race([
+            Promise.allSettled(batch).then(() => 'done'),
+            new Promise((resolve) => { timer = setTimeout(() => resolve('timeout'), remainingMs); }),
+          ]);
+          clearTimeout(timer);
+          if (raced === 'timeout') {
+            log("error", `[youku] 总超时(${totalTimeoutMs}ms)，已回 ${contents.length} 条先交卷，剩余分片放弃`);
+            break;
           }
+        } else {
+          await Promise.allSettled(batch);
         }
       } catch (e) {
         log("error", "[youku] 优酷分段批量请求失败:", e.message);
