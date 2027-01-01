@@ -1375,7 +1375,26 @@ async function searchAnimeBody(url, preferAnimeId, preferSource, detailStore, ta
     });
 
     // 并发执行所有逐源管道，每个管道内部 search 完成后立即衔接 handleAnimes
-    const pipelineResults = await Promise.allSettled(pipelineTasks.map(task => task.promise));
+    // 单源超时熔断：慢源超过 SEARCH_TIMEOUT_MS 未完成则舍弃，先返回快源结果（底层请求后台跑完，不阻塞搜索）
+    const searchTimeoutMs = Number(globals.searchTimeoutMs ?? 8000);
+    const pipelineResults = await Promise.allSettled(pipelineTasks.map(task => {
+      if (!(searchTimeoutMs > 0)) return task.promise;
+      let timer;
+      const timeoutPromise = new Promise((resolve) => {
+        timer = setTimeout(() => resolve('__SEARCH_TIMEOUT__'), searchTimeoutMs);
+      });
+      return Promise.race([task.promise, timeoutPromise]).then(result => {
+        clearTimeout(timer);
+        if (result === '__SEARCH_TIMEOUT__') {
+          task.timedOut = true;
+          log("error", `[system] [searchAnime] 源 ${task.key} 搜索超时(${searchTimeoutMs}ms)，舍弃该源先返回快源结果`);
+        }
+        return result;
+      }, err => {
+        clearTimeout(timer);
+        throw err;
+      });
+    }));
 
     // 按SOURCE_ORDER顺序合并各管道的独立结果到目标容器
     // 先处理的源数据优先保留（animeId去重、detailStore键去重）
@@ -1417,6 +1436,7 @@ async function searchAnimeBody(url, preferAnimeId, preferSource, detailStore, ta
       const removedBy = Math.max(0, rawCount - kept);
       let note = '';
       if (error) note = error;
+      else if (task.timedOut) note = '搜索超时舍弃';
       else if (status === 'skipped') note = '未执行检索';
       else if (rawCount === 0) note = '未返回候选';
       else if (removedBy === 0) note = '候选全部保留';
