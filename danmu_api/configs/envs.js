@@ -729,6 +729,7 @@ export class Envs {
       'VOD_REQUEST_TIMEOUT': { category: 'source', type: 'number', description: 'VOD请求超时时间，默认10000', min: 5000, max: 30000, accessor: 'vodRequestTimeout' },
       'SOURCE_TIMEOUT_MS': { category: 'source', type: 'number', description: '合并弹幕单源拉取超时（毫秒），超时当该源无弹幕继续合并，默认8000，0表示不超时', min: 0, max: 60000, accessor: 'sourceTimeoutMs' },
       'SEARCH_TIMEOUT_MS': { category: 'source', type: 'number', description: '搜索单源超时（毫秒），超时舍弃该源先返回快源结果，默认8000，0表示不超时', min: 0, max: 60000, accessor: 'searchTimeoutMs' },
+      'PRELOAD_NEXT_EPISODE': { category: 'source', type: 'boolean', description: '弹幕加载成功后后台预热下一集弹幕缓存，默认开启；失败不影响当前集', accessor: 'preloadNextEpisode' },
       'BILIBILI_COOKIE': { category: 'source', type: 'text', description: 'B站Cookie', accessor: 'bilibliCookie' , sensitive: true },
       'BILIBILI_ACCESS_KEY': { category: 'source', type: 'text', description: 'B站App access_key（用于 App 弹幕通道 x/v2/dm/list/seg.so）', accessor: 'bilibiliAccessKey' , sensitive: true },
       'DOUBAN_COOKIE': { category: 'source', type: 'text', description: '豆瓣Cookie', accessor: 'doubanCookie' , sensitive: true },
@@ -846,6 +847,7 @@ export class Envs {
       vodRequestTimeout: this.get('VOD_REQUEST_TIMEOUT', '10000', 'string'), // vod超时时间（默认10秒）
       sourceTimeoutMs: Math.max(0, Math.min(this.get('SOURCE_TIMEOUT_MS', 8000, 'number'), 60000)), // 合并弹幕单源超时熔断（默认8秒，0关闭）
       searchTimeoutMs: Math.max(0, Math.min(this.get('SEARCH_TIMEOUT_MS', 8000, 'number'), 60000)), // 搜索单源超时熔断（默认8秒，0关闭）
+      preloadNextEpisode: this.get('PRELOAD_NEXT_EPISODE', true, 'boolean'), // 下一集弹幕后台预热（默认开启）
       bilibliCookie: this.get('BILIBILI_COOKIE', '', 'string', true), // b站cookie
       bilibiliAccessKey: this.get('BILIBILI_ACCESS_KEY', '', 'string', true), // B站App access_key
       doubanCookie: this.get('DOUBAN_COOKIE', '', 'string', true), // 豆瓣cookie

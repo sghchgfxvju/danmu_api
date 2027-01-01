@@ -10,7 +10,7 @@ import {
     addAnime, findAnimeIdByCommentId, findTitleById, findUrlById, getCommentCache, getPreferAnimeId,
     getSearchCache, getExactMatchCache, matchSearchCacheKey, setMatchSearchCache, removeRelatedSearchCaches, relatedAnimeDetails, removeEarliestAnime, resolveAnimeById, resolveAnimeByIdFromDetailStore, setPreferByAnimeId, setPreferForTitle, setSearchCache, storeAnimeIdsToMap, writeCacheToFile,
     updateLocalCaches, setLastSearch, getLastSearch, findAnimeTitleById, findIndexById, hasSeasonSpecificPreference, hasLegacySeasonPreference, getAddAnimeError, mergeAddAnimeError,
-    createRecoveryMatchCache
+    createRecoveryMatchCache, resolveEpisodeContextById
 } from "../utils/cache-util.js";
 import { resolveFavoriteForSearchKeyword, resolveFileFavorite, fileFavoriteKey } from "../utils/favorite-util.js";
 import { formatDanmuResponse, convertToDanmakuJson } from "../utils/danmu-util.js";
@@ -4555,6 +4555,26 @@ function findUnsafeCommentTarget(targetUrl) {
 }
 
 // Extracted function for GET /api/v2/comment/:commentId
+// 下一集弹幕后台预热：当前集加载成功后异步拉下一集进缓存，切集直接命中；失败静默，不影响当前集。
+// 用集合防递归（预热触发的请求不再继续预热下下集，避免整季连锁拉取）。
+const preloadingEpisodeIds = new Set();
+function schedulePreloadNextEpisode(commentId) {
+  try {
+    if (globals.envs?.preloadNextEpisode === false) return;
+    if (preloadingEpisodeIds.has(commentId)) return;
+    const resolved = resolveEpisodeContextById(commentId);
+    const next = resolved?.anime?.links?.[resolved.index + 1];
+    if (!next?.id || next.id === commentId) return;
+    preloadingEpisodeIds.add(next.id);
+    setTimeout(() => {
+      getComment(`/api/v2/comment/${next.id}`, 'json', false, null, false, true)
+        .then(() => log('info', `[preload] 下一集弹幕预热完成: ${next.id}`))
+        .catch(() => {})
+        .finally(() => preloadingEpisodeIds.delete(next.id));
+    }, 0);
+  } catch { /* 预热失败不影响当前集 */ }
+}
+
 export async function getComment(path, queryFormat, segmentFlag, clientIp, includeDuration = false, probeOnly = false, cacheState = null) {
   const cacheEpoch = getCommentCacheEpoch();
   const phase = createPhaseTimer();
@@ -4985,6 +5005,7 @@ export async function getComment(path, queryFormat, segmentFlag, clientIp, inclu
       });
     } else persistFullOnly(fetchMode, cacheKey, danmus, cacheEpoch);
   }
+  if (!segmentFlag && !probeOnly && danmus.length > 0) schedulePreloadNextEpisode(commentId);
   return response;
 }
 

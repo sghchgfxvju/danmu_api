@@ -188,15 +188,28 @@ async function getPublicFetchAgent(ephemeralContainer = false) {
   if (!AgentCtor) return null;
   if (ephemeralContainer) {
     if (!serverlessFetchAgent) {
-      serverlessFetchAgent = new AgentCtor({
-        connect: { lookup: pinnedLookup },
-        keepAliveTimeout: 4000,
-        keepAliveMaxTimeout: 10000,
-      });
+      // allowH2: 源站支持 HTTP/2 时多分片复用一条连接，不支持时 undici 自动降级 HTTP/1.1
+      try {
+        serverlessFetchAgent = new AgentCtor({
+          connect: { lookup: pinnedLookup },
+          keepAliveTimeout: 4000,
+          keepAliveMaxTimeout: 10000,
+          allowH2: true,
+        });
+      } catch {
+        serverlessFetchAgent = new AgentCtor({
+          connect: { lookup: pinnedLookup },
+          keepAliveTimeout: 4000,
+          keepAliveMaxTimeout: 10000,
+        });
+      }
     }
     return serverlessFetchAgent;
   }
-  if (!publicFetchAgent) publicFetchAgent = new AgentCtor({ connect: { lookup: pinnedLookup } });
+  if (!publicFetchAgent) {
+    try { publicFetchAgent = new AgentCtor({ connect: { lookup: pinnedLookup }, allowH2: true }); }
+    catch { publicFetchAgent = new AgentCtor({ connect: { lookup: pinnedLookup } }); }
+  }
   return publicFetchAgent;
 }
 
