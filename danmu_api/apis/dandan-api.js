@@ -3757,9 +3757,7 @@ export async function matchAnime(url, req, clientIp) {
           offsets: retryOffsets,
           mapping: null,
           legacyCacheTitles: parsed.legacyRequestTitle && !hasTitleMapping ? legacyRequestTitles : null,
-          matchCacheYear: originalYear,
-          // 第一次无集数搜索的缓存候选可能缺分集详情，重试强制刷新搜索
-          forceRefresh: true
+          matchCacheYear: originalYear
         });
         if (retryAttempt.resAnime && retryAttempt.resEpisode) {
           attempt = retryAttempt;
