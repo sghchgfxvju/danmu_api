@@ -3292,14 +3292,14 @@ async function executeMatchAttempt(options) {
   return { ...result, recoveryData };
 }
 
-async function executeMatchAttemptBody({ req, title, preference, season, episode, year, preferredPlatform, preferAnimeId, preferSource, offsets, mapping, legacyCacheTitles, matchCacheYear }, recoveryData) {
+async function executeMatchAttemptBody({ req, title, preference, season, episode, year, preferredPlatform, preferAnimeId, preferSource, offsets, mapping, legacyCacheTitles, matchCacheYear, forceRefresh = false }, recoveryData) {
   const dynamicPlatformOrder = createDynamicPlatformOrder(mapping?.targetPlatform, preferredPlatform, preference?.platform);
   const targetPlatform = dynamicPlatformOrder.length > 0 ? dynamicPlatformOrder[0] : null;
   const detailStore = new Map();
   const searchUrl = buildSearchAnimeUrl(req.url, title, season, episode);
   const matchCacheFallback = !mapping && (legacyCacheTitles?.length || matchCacheYear)
     ? { titles: legacyCacheTitles || [], year: matchCacheYear, offsets, allowAi: true, hasOffset: offsets?.[String(season)] !== undefined } : null;
-  const searchRes = await searchAnime(searchUrl, preferAnimeId, preferSource, detailStore, targetPlatform, false, preference, matchCacheFallback);
+  const searchRes = await searchAnime(searchUrl, preferAnimeId, preferSource, detailStore, targetPlatform, forceRefresh, preference, matchCacheFallback);
   const searchData = await searchRes.json();
   Object.assign(recoveryData, { searchData, detailStore, dynamicPlatformOrder });
   log("info", `[system] [match] searchData: ${searchData.animes}`);
@@ -3757,7 +3757,9 @@ export async function matchAnime(url, req, clientIp) {
           offsets: retryOffsets,
           mapping: null,
           legacyCacheTitles: parsed.legacyRequestTitle && !hasTitleMapping ? legacyRequestTitles : null,
-          matchCacheYear: originalYear
+          matchCacheYear: originalYear,
+          // 第一次无集数搜索的缓存候选可能缺分集详情，重试强制刷新搜索
+          forceRefresh: true
         });
         if (retryAttempt.resAnime && retryAttempt.resEpisode) {
           attempt = retryAttempt;
