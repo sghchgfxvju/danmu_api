@@ -2955,8 +2955,14 @@ export async function extractTitleSeasonEpisode(cleanFileName) {
       } else {
         season = 1;
       }
+    } else if (/[A-Za-z]/.test(title) && !/[一-鿿]/.test(title)
+      && !/(?:2160p|1080p|720p|480p|BluRay|Blu-ray|WEB-?DL|HDTV|DVDRip|BDRip|x264|x265|H\.?264|H\.?265|AAC|AC3|DDP|TrueHD|DTS|10bit|HDR|\.(?:mkv|mp4|avi|mov|wmv|flv|ts|m2ts)$)/i.test(fileName)) {
+      // 英文名无集数（如 Perfect World / Perfect World (2021)）默认第 1 季第 1 集：
+      // 电影模式下别名候选匹配不到。带分辨率/编码/扩展名等电影文件标记时仍按电影处理。
+      season = 1;
+      episode = 1;
     }
-    
+
     // 从文件名中提取年份
     const yearMatch = fileName.match(/(?:\.|\(|（|\[|【)((?:19|20)\d{2})(?:\)|）|\]|】|\.|$)/);
     if (yearMatch) {
