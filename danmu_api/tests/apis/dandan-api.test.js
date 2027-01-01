@@ -92,12 +92,16 @@ test('PARSE TitleSeasonEpisode accepts bracket years and Chinese episode markers
   for (const [fileName, expected] of [
     ['完美世界（2021）', { title: '完美世界', season: null, episode: null, year: 2021 }],
     ['完美世界 (2021)', { title: '完美世界', season: null, episode: null, year: 2021 }],
-    ['完美世界 第1集', { title: '完美世界', season: null, episode: 1, year: undefined }],
+    ['完美世界 第1集', { title: '完美世界', season: 1, episode: 1, year: undefined }],
     ['完美世界[2021]', { title: '完美世界', season: null, episode: null, year: 2021 }],
-    ['完美世界（2021）第1集', { title: '完美世界', season: null, episode: 1, year: 2021 }],
+    ['完美世界（2021）第1集', { title: '完美世界', season: 1, episode: 1, year: 2021 }],
     ['完美世界.2021', { title: '完美世界', season: null, episode: null, year: 2021 }],
     ['完美世界 S01E01', { title: '完美世界', season: 1, episode: 1, year: undefined }],
-    ['完美世界 E01', { title: '完美世界', season: null, episode: 1, year: undefined }],
+    ['完美世界 E01', { title: '完美世界', season: 1, episode: 1, year: undefined }],
+    ['Perfect World (2021) E01', { title: 'Perfect World', season: 1, episode: 1, year: 2021 }],
+    ['Perfect World E01', { title: 'Perfect World', season: 1, episode: 1, year: undefined }],
+    ['Perfect World Season 2 Episode 1', { title: 'Perfect World', season: 2, episode: 1, year: undefined }],
+    ['庆余年第二季 第1集', { title: '庆余年第二季', season: 2, episode: 1, year: undefined }],
     ['完美世界', { title: '完美世界', season: null, episode: null, year: undefined }]
   ]) {
     const parsed = await extractTitleSeasonEpisode(fileName);

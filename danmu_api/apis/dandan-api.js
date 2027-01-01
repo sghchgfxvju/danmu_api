@@ -2933,13 +2933,29 @@ export async function extractTitleSeasonEpisode(cleanFileName) {
 
     title = titleMatch ? titleMatch[1].replace(/[._]/g, ' ').trim() : fileName;
     season = null;
-    const episodeMatch = fileName.match(/(?:第\s*(\d+)\s*[集话話期]|\bEP?(\d+)\b)/i);
-    episode = episodeMatch ? parseInt(episodeMatch[1] || episodeMatch[2], 10) : null;
+    const episodeMatch = fileName.match(/(?:第\s*(\d+)\s*[集话話期]|\bepisode\s*(\d+)\b|\bEP?(\d+)\b)/i);
+    episode = episodeMatch ? parseInt(episodeMatch[1] || episodeMatch[2] || episodeMatch[3], 10) : null;
     title = title
       .replace(/\s*第\s*\d+\s*[集话話期]\s*$/, '')
+      .replace(/\s*\bepisode\s*\d+\s*$/i, '')
       .replace(/\s*\bEP?\d+\s*$/i, '')
       .replace(/\s*[\[【(（](?:19|20)\d{2}[\]】)）]\s*$/, '')
       .trim();
+    if (episode !== null) {
+      // 只有集号没有 S## 时按剧集处理：标题带季号取季号，否则默认第 1 季。
+      // 否则会落入电影模式忽略集数，英文别名候选（如 Perfect World）匹配不到。
+      const englishSeason = title.match(/\s*\bseason\s*(\d+)\s*$/i);
+      const chineseSeason = title.match(/第\s*([0-9零一二三四五六七八九十百千壹贰貳叁參肆伍陆陸柒捌玖拾佰仟]+)\s*[季期部]/);
+      if (englishSeason) {
+        season = parseInt(englishSeason[1], 10);
+        title = title.slice(0, englishSeason.index).trim()
+          .replace(/\s*[\[【(（](?:19|20)\d{2}[\]】)）]\s*$/, '').trim();
+      } else if (chineseSeason) {
+        season = convertChineseNumber(chineseSeason[1].replace(/贰/g, '貳').replace(/叁/g, '參').replace(/陆/g, '陸'));
+      } else {
+        season = 1;
+      }
+    }
     
     // 从文件名中提取年份
     const yearMatch = fileName.match(/(?:\.|\(|（|\[|【)((?:19|20)\d{2})(?:\)|）|\]|】|\.|$)/);
